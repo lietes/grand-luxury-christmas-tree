@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Build output (published separately on gh-pages branch)
+dist/
+
+# Logs & local env
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db
