@@ -10,14 +10,15 @@ import {
   sampleChaosPosition,
 } from '../../utils/proceduralMemories';
 
-const EMERALD_PARTICLE_COUNT = 58000;
-const GILDED_SPARK_COUNT = 7500;
+const EMERALD_PARTICLE_COUNT = 75000;
+const GILDED_SPARK_COUNT = 17000;
 
 /**
- * NOTE ON COLOR SPACE:
- * Three.js ShaderMaterial writes LINEAR RGB before ACES Filmic ToneMapping + sRGB encoding.
- * Deep Emerald Green in linear space lives in low-luminance high-saturation green channels
- * (e.g., 0.002..0.14 G) so it renders as rich velvet jewel emerald — never washed-out mint!
+ * High-Performance Cinema Foliage System — 92,000 GPU Shader Particles:
+ *  - 75,000 lush tiered-spiral deep emerald pine needle tufts
+ *  - 17,000 additive 24K liquid-gold & champagne diamond shimmer sparks
+ *  - Near-lens smooth depth attenuation keeps Polaroid gallery crisp in Chaos mode
+ *    without sacrificing dense, breathtaking galaxy fullness.
  */
 const EMERALD_VERTEX_SHADER = /* glsl */ `
   uniform float uTime;
@@ -29,9 +30,8 @@ const EMERALD_VERTEX_SHADER = /* glsl */ `
   attribute vec3 aMeta;   // x: uHeight [0..1], y: radialFrac [0..1], z: goldFactor [0..1]
 
   varying vec3 vColor;
-  varying float vGold;
   varying float vSparkle;
-  varying float vChaos;
+  varying float vAlphaScale;
 
   const float PI = 3.14159265359;
 
@@ -42,103 +42,102 @@ const EMERALD_VERTEX_SHADER = /* glsl */ `
     float localChaos = clamp((rawChaos - lagOffset * 0.6) / 0.85, 0.0, 1.0);
     float t = localChaos * localChaos * localChaos * (localChaos * (localChaos * 6.0 - 15.0) + 10.0);
 
-    // Subtle living alpine breeze wave when Formed
+    // Living alpine breeze wave when Formed
     float angle = atan(position.z, position.x);
-    float windPhase = uTime * 1.2 - aMeta.x * 4.8 + angle * 2.0 + aRandom.x * 6.2831;
-    float swayAmp = (1.0 - t) * (0.015 + 0.055 * aMeta.y * aMeta.y) * (1.0 - aMeta.x * 0.45);
+    float windPhase = uTime * 1.25 - aMeta.x * 4.8 + angle * 2.0 + aRandom.x * 6.2831;
+    float swayAmp = (1.0 - t) * (0.018 + 0.062 * aMeta.y * aMeta.y) * (1.0 - aMeta.x * 0.42);
     vec3 formedPos = position;
     formedPos.x += cos(windPhase) * swayAmp;
     formedPos.z += sin(windPhase * 0.85) * swayAmp;
-    formedPos.y += sin(uTime * 0.85 + aRandom.x * 6.2831) * 0.018 * (1.0 - t) * aMeta.y;
+    formedPos.y += sin(uTime * 0.9 + aRandom.x * 6.2831) * 0.02 * (1.0 - t) * aMeta.y;
 
-    // Sweeping celestial galaxy orbit when Chaos Unleashed
+    // Opulent swirling 3D celestial nebula orbit when Chaos Unleashed
     vec3 chaosPos = aChaosPos;
-    float orbitAngle = uTime * (0.05 + aRandom.z * 0.055) * t;
+    float orbitAngle = uTime * (0.055 + aRandom.z * 0.06) * t;
     float co = cos(orbitAngle);
     float so = sin(orbitAngle);
     chaosPos.xz = mat2(co, -so, so, co) * chaosPos.xz;
-    chaosPos.y += sin(uTime * 0.65 + aRandom.x * 6.2831) * 0.32 * t;
+    chaosPos.y += sin(uTime * 0.7 + aRandom.x * 6.2831) * 0.34 * t;
 
     // Helical golden vortex swirl trajectory during transition
     vec3 pos = mix(formedPos, chaosPos, t);
     float swirl = sin(t * PI);
-    float swirlAngle = swirl * (1.55 + aRandom.x * 1.45) * (0.45 + aMeta.y * 0.65);
+    float swirlAngle = swirl * (1.6 + aRandom.x * 1.45) * (0.45 + aMeta.y * 0.65);
     float cs = cos(swirlAngle);
     float ss = sin(swirlAngle);
     pos.xz = mat2(cs, -ss, ss, cs) * pos.xz;
-    pos.y += swirl * (aRandom.y - 0.4) * 1.1;
+    pos.y += swirl * (aRandom.y - 0.38) * 1.15;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float dist = max(2.2, -mvPosition.z);
+    float dist = max(1.0, -mvPosition.z);
 
-    // TRUE LINEAR-SPACE DEEP VELVET EMERALD -> JEWEL EMERALD -> 24K LIQUID GOLD TIPS
-    vec3 deepShadowEmerald = vec3(0.0012, 0.012, 0.0055);
-    vec3 royalEmerald      = vec3(0.0035, 0.058, 0.024);
-    vec3 jewelEmerald      = vec3(0.012,  0.145, 0.058);
-    vec3 gildedGoldTip     = vec3(0.88,   0.54,  0.09);
+    // Calibrated Linear-Space Royal Deep Emerald -> Jewel Pine -> 24K Liquid Gold Tips
+    vec3 deepVelvetEmerald = vec3(0.0032, 0.030, 0.014);
+    vec3 royalEmerald      = vec3(0.010,  0.115, 0.050);
+    vec3 jewelEmerald      = vec3(0.026,  0.225, 0.095);
+    vec3 liquidGoldTip     = vec3(1.12,   0.70,  0.13);
 
-    // Tier underside darkening creates crisp sculptural pine shelf shadows
+    // Sculpted tier shelf shadowing makes the 11 pine whorls visibly pop
     float tierWave = fract(aMeta.x * 11.0);
-    float tierShade = 0.58 + 0.52 * smoothstep(0.0, 0.65, 1.0 - tierWave);
+    float tierShade = 0.62 + 0.48 * smoothstep(0.0, 0.68, 1.0 - tierWave);
 
-    // Inner core stays dark rich velvet; outer scalloped tips brighten to jewel emerald
-    float outerFactor = smoothstep(0.32, 0.98, aMeta.y);
-    vec3 baseGreen = mix(deepShadowEmerald, royalEmerald, outerFactor * 0.85 + aMeta.x * 0.18);
-    baseGreen = mix(baseGreen, jewelEmerald, pow(outerFactor, 2.3) * (0.42 + 0.58 * aMeta.x));
+    float outerFactor = smoothstep(0.26, 0.96, aMeta.y);
+    vec3 baseGreen = mix(deepVelvetEmerald, royalEmerald, outerFactor * 0.85 + aMeta.x * 0.2);
+    baseGreen = mix(baseGreen, jewelEmerald, pow(outerFactor, 2.0) * (0.45 + 0.55 * aMeta.x));
     baseGreen *= tierShade;
 
-    // Refined gold dusting strictly on outermost branch tips & pinnacle crown
-    float shimmerWave = 0.5 + 0.5 * sin(uTime * 2.2 + aRandom.x * 31.4159 + aMeta.x * 8.0);
-    float tipGold = clamp(aMeta.z * 0.88 + t * 0.16 * aRandom.x, 0.0, 0.92);
-    vec3 finalCol = mix(baseGreen, gildedGoldTip, pow(tipGold, 1.35) * (0.72 + 0.28 * shimmerWave));
+    // Shimmering gilded pine tips + golden crown radiance
+    float shimmerWave = 0.5 + 0.5 * sin(uTime * 2.4 + aRandom.x * 31.4159 + aMeta.x * 8.5);
+    float tipGold = clamp(aMeta.z * 0.92 + t * 0.22 * aRandom.x, 0.0, 0.96);
+    vec3 finalCol = mix(baseGreen, liquidGoldTip, pow(tipGold, 1.3) * (0.72 + 0.28 * shimmerWave));
 
-    // Gentle warm golden key highlight falling from the Tree Topper onto upper crown needles
-    float crownLight = smoothstep(0.76, 1.0, aMeta.x) * pow(outerFactor, 1.4);
-    finalCol += vec3(0.32, 0.19, 0.03) * crownLight * (1.0 - t * 0.6);
+    // Warm golden crown illumination falling from the Tree Topper
+    float crownLight = smoothstep(0.72, 1.0, aMeta.x) * pow(outerFactor, 1.3);
+    finalCol += vec3(0.42, 0.26, 0.045) * crownLight * (1.0 - t * 0.55);
 
     vColor = finalCol;
-    vGold = tipGold;
-    vSparkle = pow(shimmerWave, 6.0) * tipGold;
-    vChaos = t;
+    vSparkle = pow(shimmerWave, 5.0) * (0.25 + 0.75 * tipGold);
 
-    // Fine, razor-crisp pine needle tufts in Formed mode; delicate glittering stardust in Chaos
-    float formedSize = mix(10.5, 6.2, aRandom.w) * aRandom.y;
-    float chaosSize = 4.2 * (0.65 + 0.55 * aRandom.y);
+    // Near-lens attenuation: particles drifting within 4.5 units of camera gently shrink & soften
+    // so they never form giant circles obscuring Polaroids in Chaos mode!
+    float nearCameraFade = mix(1.0, smoothstep(2.0, 5.6, dist), t);
+    vAlphaScale = nearCameraFade;
+
+    // Lush, dense pine needles in Formed mode + sparkling starfield fullness in Chaos
+    float formedSize = mix(15.2, 9.8, aRandom.w) * aRandom.y;
+    float chaosSize = 7.6 * (0.65 + 0.6 * aRandom.y) * (0.45 + 0.55 * nearCameraFade);
     float ptSize = mix(formedSize, chaosSize, t);
-    gl_PointSize = clamp((ptSize * uPixelRatio) / dist * 10.5, 1.4, 15.0);
+    gl_PointSize = clamp((ptSize * uPixelRatio) / dist * 10.2, 1.8, 22.0);
   }
 `;
 
 const EMERALD_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vColor;
-  varying float vGold;
   varying float vSparkle;
-  varying float vChaos;
+  varying float vAlphaScale;
 
   void main() {
+    if (vAlphaScale < 0.08) discard;
+
     vec2 uv = gl_PointCoord - vec2(0.5);
     float r = length(uv);
     if (r > 0.5) discard;
 
-    // Crisp tapered botanical pine-needle cluster silhouette (never chunky circles)
-    float core = smoothstep(0.5, 0.06, r);
+    // Lush pine-needle star-tuft profile (rich soft core + fine needle tips)
+    float core = smoothstep(0.5, 0.08, r);
     float crossNeedle = max(
-      exp(-abs(uv.x) * 16.0) * exp(-abs(uv.y) * 4.5),
-      exp(-abs(uv.y) * 16.0) * exp(-abs(uv.x) * 4.5)
+      exp(-abs(uv.x) * 14.0) * exp(-abs(uv.y) * 4.4),
+      exp(-abs(uv.y) * 14.0) * exp(-abs(uv.x) * 4.4)
     );
-    float shape = clamp(core * 0.78 + crossNeedle * 0.42, 0.0, 1.0);
-    if (shape < 0.24) discard;
+    float shape = clamp(core * 0.84 + crossNeedle * 0.38, 0.0, 1.0);
+    if (shape < 0.18) discard;
 
-    // Velvet rim darkening gives each needle tuft micro-depth
-    vec3 col = vColor * (0.52 + 0.65 * core);
-    // Subtle diamond glint exclusively on golden outer tips
-    col += vec3(0.95, 0.68, 0.18) * crossNeedle * vSparkle * 0.75;
+    vec3 col = vColor * (0.58 + 0.58 * core);
+    col += vec3(1.1, 0.78, 0.22) * crossNeedle * vSparkle * 0.75;
 
-    // Slightly airier opacity in Chaos galaxy so Polaroids & ornaments stay crisp
-    float alpha = mix(shape, shape * 0.85, vChaos);
-    gl_FragColor = vec4(col, alpha);
+    gl_FragColor = vec4(col, shape * vAlphaScale);
   }
 `;
 
@@ -164,45 +163,47 @@ const SPARK_VERTEX_SHADER = /* glsl */ `
     float angle = atan(position.z, position.x);
     float breeze = uTime * 1.3 - aMeta.x * 5.0 + angle * 2.0 + aRandom.x * 6.2831;
     vec3 formedPos = position;
-    formedPos.x += cos(breeze) * 0.065 * (1.0 - t);
-    formedPos.z += sin(breeze) * 0.065 * (1.0 - t);
-    formedPos.y += sin(uTime * 1.5 + aRandom.x * 12.0) * 0.035 * (1.0 - t);
+    formedPos.x += cos(breeze) * 0.072 * (1.0 - t);
+    formedPos.z += sin(breeze) * 0.072 * (1.0 - t);
+    formedPos.y += sin(uTime * 1.55 + aRandom.x * 12.0) * 0.04 * (1.0 - t);
 
     vec3 chaosPos = aChaosPos;
-    float orbit = uTime * (0.08 + aRandom.z * 0.07) * t;
+    float orbit = uTime * (0.085 + aRandom.z * 0.075) * t;
     float co = cos(orbit);
     float so = sin(orbit);
     chaosPos.xz = mat2(co, -so, so, co) * chaosPos.xz;
-    chaosPos.y += sin(uTime * 0.85 + aRandom.x * 10.0) * 0.45 * t;
+    chaosPos.y += sin(uTime * 0.9 + aRandom.x * 10.0) * 0.45 * t;
 
     vec3 pos = mix(formedPos, chaosPos, t);
     float swirl = sin(t * PI);
-    float swirlAng = swirl * (2.1 + aRandom.x * 1.7);
+    float swirlAng = swirl * (2.2 + aRandom.x * 1.8);
     float cs = cos(swirlAng);
     float ss = sin(swirlAng);
     pos.xz = mat2(cs, -ss, ss, cs) * pos.xz;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    float dist = max(2.2, -mvPosition.z);
+    float dist = max(1.2, -mvPosition.z);
 
-    // Sparkling 24K liquid gold micro-glints (selective HDR bloom without whitewashing foliage)
-    float twinkle = 0.3 + 0.7 * sin(uTime * (2.2 + aRandom.z * 2.8) + aRandom.x * 62.83);
-    float flash = pow(max(0.0, twinkle), 4.5);
+    float nearFade = mix(1.0, smoothstep(1.8, 5.0, dist), t);
 
-    vec3 liquidGold = vec3(1.25, 0.78, 0.16);
-    vec3 warmChampagne = vec3(1.55, 1.22, 0.62);
-    vec3 jewelEmerald = vec3(0.06, 0.58, 0.28);
+    // Rich 24K gold & champagne diamond glints
+    float twinkle = 0.35 + 0.65 * sin(uTime * (2.2 + aRandom.z * 2.8) + aRandom.x * 62.83);
+    float flash = pow(max(0.0, twinkle), 3.6);
 
-    vec3 col = mix(liquidGold, warmChampagne, aRandom.w * 0.55);
-    col = mix(col, jewelEmerald, step(0.88, aRandom.w) * 0.65);
+    vec3 liquidGold = vec3(1.42, 0.88, 0.18);
+    vec3 warmChampagne = vec3(1.68, 1.32, 0.68);
+    vec3 jewelEmerald = vec3(0.08, 0.68, 0.32);
 
-    float burstEnergy = 1.0 + swirl * 0.55;
-    vColor = col * (0.35 + 1.25 * flash) * aMeta.z * burstEnergy;
-    vAlpha = (0.28 + 0.72 * flash) * mix(0.88, 0.78, t);
+    vec3 col = mix(liquidGold, warmChampagne, aRandom.w * 0.5);
+    col = mix(col, jewelEmerald, step(0.84, aRandom.w) * 0.68);
 
-    float baseSize = mix(6.8, 5.4, t) * aRandom.y * (0.7 + 0.55 * flash);
-    gl_PointSize = clamp((baseSize * uPixelRatio) / dist * 9.0, 1.4, 18.0);
+    float burstEnergy = 1.0 + swirl * 0.65;
+    vColor = col * (0.38 + 1.28 * flash) * aMeta.z * burstEnergy;
+    vAlpha = (0.32 + 0.68 * flash) * mix(0.92, 0.85, t) * nearFade;
+
+    float baseSize = mix(9.2, 8.2, t) * aRandom.y * (0.72 + 0.55 * flash);
+    gl_PointSize = clamp((baseSize * uPixelRatio) / dist * 9.5, 1.8, 24.0);
   }
 `;
 
@@ -215,13 +216,13 @@ const SPARK_FRAGMENT_SHADER = /* glsl */ `
     float r = length(uv);
     if (r > 0.5) discard;
 
-    // Razor-crisp jewel star diffraction glint
-    float glow = exp(-r * r * 26.0);
-    float spikeH = exp(-abs(uv.y) * 32.0) * exp(-abs(uv.x) * 5.2);
-    float spikeV = exp(-abs(uv.x) * 32.0) * exp(-abs(uv.y) * 5.2);
-    float star = clamp(glow * 0.9 + (spikeH + spikeV) * 0.65, 0.0, 1.5);
+    // Crisp Cartier diamond star diffraction flare
+    float glow = exp(-r * r * 24.0);
+    float spikeH = exp(-abs(uv.y) * 30.0) * exp(-abs(uv.x) * 4.8);
+    float spikeV = exp(-abs(uv.x) * 30.0) * exp(-abs(uv.y) * 4.8);
+    float star = clamp(glow * 0.92 + (spikeH + spikeV) * 0.68, 0.0, 1.6);
 
-    float edgeFade = smoothstep(0.5, 0.1, r);
+    float edgeFade = smoothstep(0.5, 0.08, r);
     gl_FragColor = vec4(vColor * star, vAlpha * edgeFade);
   }
 `;
@@ -232,7 +233,7 @@ export function Foliage() {
   const sparkMatRef = useRef<THREE.ShaderMaterial>(null);
   const trunkRef = useRef<THREE.Mesh>(null);
 
-  // Build Tiered-Spiral volumetric deep-emerald needle cloud (58,000 particles)
+  // Build Tiered-Spiral volumetric deep-emerald needle cloud (75,000 particles)
   const emeraldGeometry = useMemo(() => {
     const rng = createRng(20261225);
     const positions = new Float32Array(EMERALD_PARTICLE_COUNT * 3);
@@ -241,7 +242,7 @@ export function Foliage() {
     const metas = new Float32Array(EMERALD_PARTICLE_COUNT * 3);
 
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    const coreCount = 20000;
+    const coreCount = 26000;
 
     for (let i = 0; i < EMERALD_PARTICLE_COUNT; i++) {
       const isOuterBough = i >= coreCount;
@@ -255,12 +256,12 @@ export function Foliage() {
 
       const outerR = getTieredTreeRadius(u, theta);
       const radialFrac = isOuterBough
-        ? 0.50 + Math.pow(rng(), 0.45) * 0.52
-        : 0.12 + Math.pow(rng(), 0.68) * 0.56;
+        ? 0.48 + Math.pow(rng(), 0.44) * 0.54
+        : 0.10 + Math.pow(rng(), 0.68) * 0.58;
 
       const r = outerR * radialFrac;
       const droop = getBoughDroop(radialFrac, u);
-      const jitterY = (rng() - 0.5) * 0.2 * (1.0 - u * 0.45);
+      const jitterY = (rng() - 0.5) * 0.22 * (1.0 - u * 0.45);
       const y = TREE_CONFIG.baseY + u * TREE_CONFIG.height + droop + jitterY;
 
       const x = Math.cos(theta) * r;
@@ -273,21 +274,21 @@ export function Foliage() {
       positions[i3 + 1] = y;
       positions[i3 + 2] = z;
 
-      // Wide cosmic galaxy shell in Chaos mode — keeps inner gallery clear for Polaroids!
-      const [cx, cy, cz] = sampleChaosPosition(rng, 8.2, 18.5, 0.8);
+      // Dense, opulent 3D galaxy shell filling the viewport in Chaos mode
+      const [cx, cy, cz] = sampleChaosPosition(rng, 5.2, 14.5, 0.65);
       chaosPositions[i3] = cx;
       chaosPositions[i3 + 1] = cy;
       chaosPositions[i3 + 2] = cz;
 
       randoms[i4] = rng();
-      randoms[i4 + 1] = isOuterBough ? 0.65 + rng() * 0.68 : 0.92 + rng() * 0.72;
+      randoms[i4 + 1] = isOuterBough ? 0.68 + rng() * 0.72 : 0.94 + rng() * 0.78;
       randoms[i4 + 2] = rng();
       randoms[i4 + 3] = isOuterBough ? 1.0 : 0.0;
 
-      // Subtle gilded outer bough frosting & warm golden upper spire tips
-      const edgeGold = Math.pow(Math.max(0, (radialFrac - 0.82) / 0.2), 2.1);
-      const crownGold = Math.pow(Math.max(0, (u - 0.76) / 0.24), 1.9);
-      const goldFactor = Math.min(1, edgeGold * 0.48 + crownGold * 0.62 + (rng() > 0.975 ? 0.45 : 0));
+      // Rich gilded outer bough frosting & sunlit golden spire tips
+      const edgeGold = Math.pow(Math.max(0, (radialFrac - 0.78) / 0.24), 2.0);
+      const crownGold = Math.pow(Math.max(0, (u - 0.72) / 0.28), 1.8);
+      const goldFactor = Math.min(1, edgeGold * 0.55 + crownGold * 0.68 + (rng() > 0.96 ? 0.5 : 0));
 
       metas[i3] = u;
       metas[i3 + 1] = Math.min(1, radialFrac);
@@ -302,7 +303,7 @@ export function Foliage() {
     return geom;
   }, []);
 
-  // Build 7,500 additive 24K liquid-gold micro-glint sparks along sculpted branch edges
+  // Build 17,000 additive 24K liquid-gold micro-glint sparks
   const sparkGeometry = useMemo(() => {
     const rng = createRng(99887766);
     const positions = new Float32Array(GILDED_SPARK_COUNT * 3);
@@ -311,19 +312,19 @@ export function Foliage() {
     const metas = new Float32Array(GILDED_SPARK_COUNT * 3);
 
     for (let i = 0; i < GILDED_SPARK_COUNT; i++) {
-      const u = Math.pow(rng(), 0.76);
+      const u = Math.pow(rng(), 0.74);
       const tierPos = u * TREE_CONFIG.tiers;
-      const tierBias = Math.floor(tierPos) + Math.pow(rng(), 1.8) * 0.32;
-      const uTiered = Math.min(0.99, tierBias / TREE_CONFIG.tiers);
+      const tierBias = Math.floor(tierPos) + Math.pow(rng(), 1.7) * 0.38;
+      const uTiered = Math.min(0.992, tierBias / TREE_CONFIG.tiers);
 
       const theta = rng() * Math.PI * 2;
       const outerR = getTieredTreeRadius(uTiered, theta);
-      const radialFrac = 0.88 + rng() * 0.16;
+      const radialFrac = 0.84 + rng() * 0.2;
       const r = outerR * radialFrac;
       const droop = getBoughDroop(Math.min(1, radialFrac), uTiered);
 
       const x = Math.cos(theta) * r;
-      const y = TREE_CONFIG.baseY + uTiered * TREE_CONFIG.height + droop + (rng() - 0.5) * 0.12;
+      const y = TREE_CONFIG.baseY + uTiered * TREE_CONFIG.height + droop + (rng() - 0.5) * 0.14;
       const z = Math.sin(theta) * r;
 
       const i3 = i * 3;
@@ -332,19 +333,19 @@ export function Foliage() {
       positions[i3 + 1] = y;
       positions[i3 + 2] = z;
 
-      const [cx, cy, cz] = sampleChaosPosition(rng, 7.2, 19.2, 0.9);
+      const [cx, cy, cz] = sampleChaosPosition(rng, 4.6, 15.2, 0.75);
       chaosPositions[i3] = cx;
       chaosPositions[i3 + 1] = cy;
       chaosPositions[i3 + 2] = cz;
 
       randoms[i4] = rng();
-      randoms[i4 + 1] = 0.5 + rng() * 0.9;
+      randoms[i4 + 1] = 0.55 + rng() * 0.95;
       randoms[i4 + 2] = rng();
       randoms[i4 + 3] = rng();
 
       metas[i3] = uTiered;
       metas[i3 + 1] = Math.min(1, radialFrac);
-      metas[i3 + 2] = 0.55 + uTiered * 0.45;
+      metas[i3 + 2] = 0.58 + uTiered * 0.48;
     }
 
     const geom = new THREE.BufferGeometry();
@@ -414,15 +415,15 @@ export function Foliage() {
       >
         <coneGeometry args={[1.95, TREE_CONFIG.height * 0.88, 28, 1]} />
         <meshStandardMaterial
-          color="#02140c"
+          color="#02170e"
           roughness={0.94}
           metalness={0.04}
           transparent
-          opacity={0.88}
+          opacity={0.86}
         />
       </mesh>
 
-      {/* Primary Volumetric Deep-Emerald Tiered Spiral Needles (58,000 particles) */}
+      {/* Primary Volumetric Deep-Emerald Tiered Spiral Needles (75,000 particles) */}
       <points geometry={emeraldGeometry} frustumCulled={false} renderOrder={1}>
         <shaderMaterial
           ref={emeraldMatRef}
@@ -435,7 +436,7 @@ export function Foliage() {
         />
       </points>
 
-      {/* Additive 24K Liquid Gold & Diamond Shimmer Tips (7,500 particles) */}
+      {/* Additive 24K Liquid Gold & Diamond Shimmer Tips (17,000 particles) */}
       <points geometry={sparkGeometry} frustumCulled={false} renderOrder={2}>
         <shaderMaterial
           ref={sparkMatRef}

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { treeRuntime } from '../../stores/useTreeStore';
 import { createRng } from '../../utils/proceduralMemories';
 
-const SNOW_COUNT = 2200;
+const SNOW_COUNT = 3400;
 
 const SNOW_VERTEX_SHADER = /* glsl */ `
   uniform float uTime;

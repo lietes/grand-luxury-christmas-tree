@@ -10,11 +10,11 @@ import {
   sampleChaosPosition,
 } from '../../utils/proceduralMemories';
 
-const GIFT_COUNT = 46;
-const ORB_COUNT = 176;
-const CRYSTAL_COUNT = 84;
-const GARLAND_BEAD_COUNT = 440;
-const FAIRY_LIGHT_COUNT = 480;
+const GIFT_COUNT = 48;
+const ORB_COUNT = 210;
+const CRYSTAL_COUNT = 104;
+const GARLAND_BEAD_COUNT = 520;
+const FAIRY_LIGHT_COUNT = 680;
 
 interface OrnamentParticle {
   formed: THREE.Vector3;
