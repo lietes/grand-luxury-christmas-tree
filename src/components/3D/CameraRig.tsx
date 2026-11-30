@@ -5,9 +5,9 @@ import { treeRuntime, useTreeStore } from '../../stores/useTreeStore';
 
 // Imperial Hero Front Framing (STRICT LOCK TARGET when interactionStrength >= 0.5)
 // Majestically fills the viewport while framing both the gilded plinth and Tree Topper halo!
-const HERO_RADIUS = 15.1;
+const HERO_RADIUS = 15.7;
 const HERO_Y = 0.78;
-const HERO_LOOK_Y = 0.48;
+const HERO_LOOK_Y = 0.56;
 
 /**
  * CameraRig + Master State Machine Synchronizer.

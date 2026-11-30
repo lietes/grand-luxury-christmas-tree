@@ -179,7 +179,7 @@ export function Scene() {
       <Canvas
         dpr={[1.5, 2]}
         shadows="percentage"
-        camera={{ position: [0, 0.78, 15.1], fov: 42, near: 0.1, far: 110 }}
+        camera={{ position: [0, 0.78, 15.7], fov: 42, near: 0.1, far: 110 }}
         gl={{
           antialias: true,
           powerPreference: 'high-performance',

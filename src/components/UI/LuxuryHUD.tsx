@@ -73,7 +73,7 @@ export function LuxuryHUD() {
           style={{ textShadow: '0 1px 12px rgba(2, 6, 5, 0.95)' }}
         >
           {isCameraLocked
-            ? 'Form: Orderly Spruce · 95K Particles'
+            ? 'Orderly Spruce · 103K Crystals'
             : 'Move Hand or Cursor to Orbit Nebula'}
         </div>
       </div>
